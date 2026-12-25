@@ -2,7 +2,7 @@
 @font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
 
 :root {
-  --yellow: #ffc93c; --mint: #6ae8b8; --mint-deep: #2fbd92; --coral: #ff7a5c; --amber: #ffa62b; --ink: #161616; --tooth: #fffbe8; --paper: #fff;
+  --yellow: #ffc93c; --mint: #6ae8b8; --mint-deep: #2fbd92; --coral: #ff7a5c; --amber: #ffa62b; --ink: #161616; --tooth: #fffbe8; --paper: #fff; --pale: #c6f6e2;
   --lip: clamp(40px, 6vw, 90px); --low: calc(var(--lip) + clamp(20px, 3.4svh, 40px));
   --side: clamp(20px, 4vw, 64px);
   --display: "Bagel Fat One", Figtree, sans-serif;
@@ -89,6 +89,12 @@ h1 .left { rotate: -4deg; } h1 .right { text-align: right; rotate: 3deg; font-si
 .morsel .strip { position: static; display: grid; place-items: center; cursor: default; rotate: -3deg; box-shadow: none; }
 .morsel .strip.new { animation-name: land; } @keyframes land { from { translate: 60vw -120px; rotate: 30deg; } }
 
+/* With motion on, the ⌥X screen holds still while he opens up around it. */
+.ride { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 7; }
+.flow .mouth { height: 270svh; background: var(--yellow); } .flow .lip { display: none; }
+.flow .cavity { position: sticky; top: 0; z-index: 8; margin-top: 0; height: 100svh; min-height: 560px; max-height: none; }
+.flow .tongue { height: max(120px, min(340px, 75svh - 330px)); }
+
 /* Belly */
 .belly { background: var(--mint); padding: clamp(80px, 11vw, 160px) var(--side) clamp(80px, 10vw, 150px); }
 .intro { display: flex; justify-content: space-between; align-items: end; gap: 32px 64px; flex-wrap: wrap; }
@@ -135,6 +141,10 @@ h1 .left { rotate: -4deg; } h1 .right { text-align: right; rotate: 3deg; font-si
 .ask button:hover { color: var(--ink); translate: 8px; } .ask button[aria-expanded=true] { color: var(--ink); translate: 0; }
 .ask p { font-size: 22px; line-height: 1.4; max-width: 20em; padding: 4px 0 20px; text-wrap: pretty; }
 
+.flow .belly { position: relative; background: var(--pale); margin-top: -60svh; }
+.flow .intro { position: relative; } .flow .belly .intro { margin-left: 31%; display: grid; gap: 28px; justify-content: start; }
+.flow .belly h2 { max-width: 7.5em; } .flow .pockets { margin-top: 200px; }
+
 /* Notch */
 .notch { position: relative; background: #fff; padding: clamp(80px, 10vw, 150px) var(--side) calc(clamp(80px, 10vw, 150px) + var(--lip)); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(40px, 6vw, 100px); align-items: center; }
 .notch h2 { font-size: clamp(44px, 5.4vw, 84px); }
@@ -180,6 +190,7 @@ h1 .left { rotate: -4deg; } h1 .right { text-align: right; rotate: 3deg; font-si
   .slow li:nth-child(4) { --x: 78%; --y: 345px; } .slow li:nth-child(5) { --x: 28%; --y: 430px; } .slow li:nth-child(6) { --x: 66%; --y: 530px; }
   .fast li:nth-child(1) { --y: 725px; } .fast li:nth-child(2) { --x: 30%; --y: 830px; }
   .uses { grid-template-columns: minmax(0, 1fr); gap: 32px; } .uses canvas { min-height: 0; height: 200px; } .asks { min-height: 372px; } .ask p { font-size: 20px; }
+  .flow .belly .intro { margin-left: 0; padding-top: 210px; } .flow .pockets { margin-top: 150px; gap: 110px; }
   .notch { grid-template-columns: 1fr; }
   .mac { padding: 9px; border-radius: 27px; } .screen { border-radius: 18px; }
   .last { height: auto; max-height: none; min-height: 760px; padding-bottom: 440px; }
