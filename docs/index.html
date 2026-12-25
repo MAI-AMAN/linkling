@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linkling for Mac</title>
+<meta name="description" content="Linkling lives in your Mac's notch, eats the links you copy and sorts them into sections.">
+<meta name="theme-color" content="#ffc93c">
+<link rel="icon" href="images/icon.svg">
+<link rel="preload" href="fonts/bagel-fat-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script defer src="linkling.js"></script>
+<script defer src="page.js"></script>
+</head>
+<body>
+
+<header class="hero" id="top">
+  <nav>
+    <a class="name" href="#top">Linkling</a>
+    <a class="nav-link" href="#why">Why Linkling</a>
+  </nav>
+
+  <h1 aria-label="Linkling eats your links"><span class="left" aria-hidden="true"><b>Linkling</b> <b>eats</b></span> <span class="right" aria-hidden="true"><b>your</b> <b>links</b></span></h1>
+
+  <div class="pitch">
+    <p>He lives in your Mac’s notch. Copy a link, press ⌥X, and he sorts it into a section.</p>
+    <div class="get"><a class="button" href="#why">See what he’s for</a><small>Coming soon <br>to Mac</small></div>
+  </div>
+
+  <div class="plate" role="group" aria-label="Links to feed him">
+    <div class="strips"></div>
+    <form class="feed">
+      <input aria-label="Paste a link" placeholder="Try any link" autocomplete="off" spellcheck="false" inputmode="url">
+      <button>Feed him</button>
+    </form>
+  </div>
+
+  <canvas class="stage" aria-hidden="true"></canvas>
+  <div class="bubble" role="status" hidden></div>
+</header>
+
+<main>
+<section class="mouth" aria-labelledby="mouth-title">
+  <svg class="lip" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 62C210 6 470 0 720 16C1000 34 1230 2 1440 54V90H0Z"/><path class="edge" d="M-10 65C210 6 470 0 720 16C1000 34 1230 2 1450 57"/></svg>
+  <div class="cavity">
+    <svg class="jaw top" viewBox="0 0 1440 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path class="teeth" d="M-20 540C10 560 30 590 44 634C60 596 74 566 96 552L104 550C130 566 158 612 176 690C196 610 222 566 250 548L262 546C280 556 296 578 306 606C318 576 334 556 352 548L362 546C392 562 416 594 428 646C444 594 466 562 494 548L506 546C540 566 566 620 584 700C602 620 630 566 662 546L674 546C692 556 708 580 716 610C728 580 744 556 764 546L774 546C800 562 822 596 834 650C850 596 872 562 898 548L910 546C944 566 972 616 988 694C1006 616 1034 566 1066 548L1076 546C1094 556 1108 576 1118 604C1130 576 1146 556 1164 548L1176 546C1204 562 1226 596 1238 648C1254 596 1276 562 1304 548L1314 546C1342 562 1366 610 1382 676C1396 616 1420 570 1460 540Z"/><path class="gum" d="M-10 -10H1450V552C1430 536 1400 538 1380 556C1356 578 1330 576 1308 560C1286 544 1262 542 1240 558C1216 576 1192 574 1170 558C1152 546 1134 546 1118 556C1102 566 1086 566 1070 556C1044 540 1012 542 988 560C960 580 930 576 904 558C882 544 856 544 834 560C812 574 790 572 768 556C750 546 732 546 716 556C700 566 684 566 668 556C642 540 610 542 584 562C558 580 526 576 500 558C478 544 452 544 428 560C406 574 382 570 358 556C340 546 322 548 306 558C290 568 272 566 256 556C230 540 200 544 176 562C152 580 124 574 100 558C80 546 62 548 44 560C26 570 8 568 -10 556Z"/></svg>
+    <div class="say">
+      <h2 id="mouth-title">Copy a link, then press</h2>
+      <div class="keys">
+        <button class="key" data-key="Alt" aria-label="Option key"><span>⌥</span></button>
+        <button class="key x" data-key="X" aria-label="X key"><span>X</span></button>
+      </div>
+    </div>
+    <div class="tongue" aria-hidden="true"><svg viewBox="0 0 900 260" preserveAspectRatio="none"><path class="flesh" d="M0 260C10 90 190 24 450 24C710 24 890 90 900 260Z"/><path class="crease" d="M450 96C444 140 446 200 450 262"/></svg><div class="morsel"></div></div>
+    <svg class="jaw bottom" viewBox="0 0 1440 700" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path class="teeth" d="M-20 160C20 140 52 104 70 50C90 104 118 140 150 156L170 156C194 142 212 118 222 86C236 118 254 142 280 156L296 156C330 138 358 92 374 20C394 92 422 138 456 156L472 156C496 142 516 114 526 78C540 114 560 142 588 156L604 156C632 140 654 110 666 64C682 110 706 140 736 156L752 156C776 142 794 116 804 82C818 116 838 142 864 156L882 156C916 136 944 92 960 24C980 92 1008 136 1040 156L1058 156C1082 142 1100 116 1110 80C1124 116 1144 142 1170 156L1188 156C1218 138 1244 102 1258 46C1276 102 1302 138 1334 156L1350 156C1374 142 1392 116 1402 84C1414 116 1432 140 1460 160Z"/><path class="gum" d="M-10 710H1450V150C1434 138 1418 136 1402 148C1382 162 1360 162 1340 150C1314 134 1284 134 1258 150C1232 166 1206 164 1180 150C1156 138 1132 138 1110 150C1090 162 1068 162 1048 150C1020 132 988 132 960 148C932 164 900 164 874 150C850 138 826 138 804 150C784 160 764 160 744 150C720 136 692 136 666 150C642 162 618 162 596 150C572 138 548 138 526 150C506 162 484 162 464 150C436 132 404 132 374 148C346 164 316 164 288 150C266 138 244 138 222 150C202 160 180 160 160 150C132 134 100 134 70 150C44 164 16 164 -10 152Z"/></svg>
+  </div>
+</section>
+
+<section class="belly" aria-labelledby="belly-title">
+  <div class="intro">
+    <h2 id="belly-title">Then it lands in its section</h2>
+    <p>Your links stay on your Mac. Connect Notion and the same sections appear there too.</p>
+  </div>
+  <div class="pockets"></div>
+</section>
+
+<section class="why" id="why" aria-labelledby="why-title">
+  <div class="intro">
+    <h2 id="why-title">Good links get lost</h2>
+    <p>You save a recipe, a thread, a workout. A week later it’s buried under bookmarks, screenshots and open tabs. Linkling keeps them all in one place, already sorted.</p>
+  </div>
+  <div class="race">
+    <canvas aria-hidden="true"></canvas>
+    <h3 class="slow-title">Saving it yourself</h3>
+    <ol class="slow">
+      <li>Copy the link</li><li>Open your notes</li><li>Hunt for the right list</li><li>Paste it</li><li>Type what it was</li><li>Find your way back</li>
+    </ol>
+    <h3 class="fast-title">With Linkling</h3>
+    <ol class="fast"><li>Copy the link</li><li>Press ⌥X</li></ol>
+  </div>
+  <svg class="wave" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60C220 10 470 14 730 44C1000 76 1220 70 1440 26V90H0Z"/></svg>
+</section>
+
+<section class="uses" aria-labelledby="uses-title">
+  <h2 id="uses-title">It’s there when you need it</h2>
+  <div class="asks">
+    <div class="ask"><h3><button aria-expanded="true" aria-controls="use-1">What’s for dinner?</button></h3><p id="use-1">The gnocchi reel you saw at lunch is waiting in Recipes. No scrolling back through your feed.</p></div>
+    <div class="ask"><h3><button aria-expanded="false" aria-controls="use-2">Starting a project?</button></h3><p id="use-2" hidden>Every font, layout and icon post you liked is already together in Design.</p></div>
+    <div class="ask"><h3><button aria-expanded="false" aria-controls="use-3">Time to read?</button></h3><p id="use-3" hidden>Save the long thread now and close the tab. It’s in AI when you have a quiet hour.</p></div>
+    <div class="ask"><h3><button aria-expanded="false" aria-controls="use-4">Stiff from sitting?</button></h3><p id="use-4" hidden>The ten minute stretch you meant to try is in Fitness, right where you can find it.</p></div>
+  </div>
+  <canvas aria-hidden="true"></canvas>
+</section>
+
+<section class="notch" aria-labelledby="notch-title">
+  <div class="words">
+    <h2 id="notch-title">He hides when you’re busy</h2>
+    <p>Only his antenna sticks out of the notch. Touch it and he drops down. Click him to see your links.</p>
+  </div>
+  <div class="mac">
+    <div class="screen">
+      <svg class="hills" viewBox="0 0 800 500" preserveAspectRatio="none" aria-hidden="true"><path fill="#ffa62b" d="M0 330C130 250 260 250 390 330C520 410 660 380 800 270V500H0Z"/><path fill="#ff7a5c" d="M0 430C160 360 300 380 430 430C560 480 690 450 800 390V500H0Z"/></svg>
+      <div class="menubar"></div>
+      <div class="window" aria-hidden="true"><i></i><i></i><i></i><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMin slice"><path fill="#ff7a5c" d="M0 0H400V186H0Z"/><circle cx="200" cy="104" r="104" fill="#fff"/><circle cx="200" cy="104" r="80" fill="#fffbe8"/><g fill="#ffc93c" stroke="#161616" stroke-width="4"><rect x="138" y="70" width="50" height="32" rx="16" transform="rotate(-18 163 86)"/><rect x="196" y="56" width="50" height="32" rx="16" transform="rotate(14 221 72)"/><rect x="214" y="102" width="50" height="32" rx="16" transform="rotate(-24 239 118)"/><rect x="152" y="116" width="50" height="32" rx="16" transform="rotate(12 177 132)"/><rect x="178" y="88" width="50" height="32" rx="16" transform="rotate(-4 203 104)"/></g><g fill="#27a883" stroke="#161616" stroke-width="3"><path d="M196 86C204 70 220 70 226 78C218 90 206 92 196 86Z"/><path d="M150 112C146 98 156 88 166 90C168 102 162 112 150 112Z"/></g><text x="24" y="234" font-family="Bagel Fat One" font-size="31">Garlic butter gnocchi</text><text x="24" y="264" font-family="Figtree" font-size="17" font-weight="500">One pan, twenty minutes.</text></svg></div>
+      <img class="panel" src="images/panel.png" width="736" height="448" alt="Linkling’s list of saved links, each with its section">
+      <canvas aria-hidden="true"></canvas>
+      <button class="hot" aria-label="Wake Linkling" aria-expanded="false"></button>
+      <svg class="pointer" viewBox="0 0 24 32" aria-hidden="true"><path d="M2 2V25L8 19.5L12 29L16.5 27L12.5 17.8H21Z"/></svg>
+    </div>
+  </div>
+  <svg class="wave" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40C260 96 520 74 760 44C1010 12 1230 20 1440 66V90H0Z"/></svg>
+</section>
+
+<section class="last" aria-labelledby="last-title">
+  <div class="words">
+    <h2 id="last-title">He’s nearly ready</h2>
+    <p>Linkling is coming soon to Mac. You’ll be able to download him right here.</p>
+  </div>
+  <canvas aria-hidden="true"></canvas>
+</section>
+</main>
+</body>
+</html>
