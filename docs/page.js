@@ -100,7 +100,7 @@ let meal = null, chewed = null, hungry = new Follow(0, 220, 18), nudge = new Fol
 const small = () => hero.clientWidth <= 820;
 function sizes() {
   const w = hero.clientWidth, h = hero.clientHeight, big = small() ? 3.4 : 2.75;
-  const him = small() ? Math.min(w / 80, h / 165) : Math.min(w / 215, h / 128, 8.8);
+  const him = small() ? Math.min(w / 88, h / 178) : Math.min(w / 215, h / 128, 8.8);
   // He hangs from the top of the window itself.
   return { w, h, big, him, unit: him / big, edge: 2 * him };
 }
@@ -135,6 +135,50 @@ function folded(length, tilt, fold) {
   const top = Math.min(...bits.map((b) => b.y - Math.cos(b.angle) * b.half)), low = Math.max(...bits.map((b) => b.y + Math.cos(b.angle) * b.half));
   return { bits: bits.map((b) => ({ ...b, x: b.x - x / 2, y: b.y - top })), tall: low - top };
 }
+// He hangs from the window, not the page. Scrolling pulls him down by his arms until his grip goes and he drops into the mouth below.
+const cling = { pull: new Follow(0, 170, 13), off: new Follow(0, 130, 15), on: true, fell: -10, shown: false };
+const scrolled = () => Math.max(0, -hero.getBoundingClientRect().top);
+const reach = () => Math.min(innerHeight, hero.clientHeight) * (small() ? 0.17 : 0.36); // How far the page moves before his grip goes.
+const arm = () => (small() ? 4 : 13); // How far his arms stretch.
+const fallen = (now) => innerHeight * 2.6 * (now - cling.fell) ** 2;
+/** Keeps track of him while the page moves. True when he has to be drawn on the window's layer. */
+function hold(now, s) {
+  if (calm.matches || meal) return false;
+  if (cling.on && s > reach()) { cling.on = false; cling.fell = now; }
+  else if (!cling.on && s < reach() * 0.85) { cling.on = true; cling.off.value = Math.min(fallen(now), innerHeight); cling.off.speed = 0; cling.off.at = now; }
+  cling.pull.to = cling.on ? clamp(s / reach()) : 1;
+  const u = cling.pull.step(now), off = cling.off.step(now);
+  if (!cling.on) return fallen(now) < innerHeight * 1.1;
+  return s > 0.5 || Math.abs(u) > 0.004 || Math.abs(off) > 0.5;
+}
+function drawClinging(ctx, w, now) {
+  const { him, edge } = sizes(), u = cling.pull.value, mouth = hungry.step(now), kick = nudge.step(now), t = cling.on ? 0 : now - cling.fell;
+  const drop = cling.on ? cling.off.value : fallen(now), snap = clamp(t / 0.12), hang = Math.max(-1, arm() * u) * (1 - 0.6 * snap);
+  // One paw goes first.
+  const lost = ease((u - 0.68) / 0.16), sway = lost * (1 - snap) * (0.3 + 0.08 * Math.sin(now * 9)) + snap * 0.25 * Math.sin(t * 9), panic = Math.max(ease((u - 0.45) / 0.4), snap);
+  const eyes = pointer.moved && panic < 0.1 ? lookAt(crush, w / 2, edge + 15 * him) : { x: 0.5 * (1 - panic), y: 0.9 - 1.9 * panic };
+  const paws = [-1, 1].map((side) => {
+    const free = side > 0 ? Math.max(lost, snap) : snap, wave = Math.sin(now * 17 + side) * 3;
+    return { side, x: side * (31 + 8 * free), y: free * (hang + 15 - 21 * snap + wave), turn: side * 0.5 * free * (1 - 1.6 * snap) };
+  });
+  ctx.save(); ctx.translate(w / 2, edge + drop); ctx.scale(him, him); ctx.lineCap = "round";
+  const thick = clamp(u * 7) * (8 - 2.4 * u);
+  if (thick > 0.3) for (const p of paws) {
+    ctx.beginPath(); ctx.moveTo(p.x, p.y + 3); ctx.quadraticCurveTo(p.x - p.side * 2, (p.y + hang + 8) / 2 + 2, p.side * 17, hang + 9);
+    ctx.strokeStyle = color.ink; ctx.lineWidth = thick + 3.4 * clamp(u * 7); ctx.stroke(); ctx.strokeStyle = color.mint; ctx.lineWidth = thick; ctx.stroke();
+  }
+  ctx.save(); ctx.translate(0, hang);
+  drawHanging(ctx, { time: now, look: eyes, active: mouth > 0.5, mouth: 0.1 + Math.max(clamp(mouth, 0, 1.2) * 0.6, panic * 0.75), squash: -0.13 * u * (1 - 0.4 * snap) - 0.08 * snap, swing: kick * 0.35 + sway, wag: -kick * 1.4 + Math.sin(now * 2.2) * 0.06 - 0.35 * snap });
+  ctx.restore();
+  for (const p of paws) {
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(-p.turn);
+    round(ctx, -6.5, -4, 13, 14.5, 5.5, color.mint, 1.8);
+    ctx.strokeStyle = color.ink; ctx.lineWidth = 1.2;
+    for (const i of [-2, 2]) { ctx.beginPath(); ctx.moveTo(i, 6.6); ctx.lineTo(i, 9.4); ctx.stroke(); }
+    ctx.restore();
+  }
+  ctx.restore();
+}
 function crushLoop() {
   requestAnimationFrame(crushLoop);
   const page = hero.getBoundingClientRect(), now = seconds(), { unit } = sizes(), jobs = [];
@@ -153,8 +197,13 @@ function crushLoop() {
       if (on && (fold < 1 || age < 0.3)) jobs.push({ c, x, top: Math.max(0, top), fold, age });
     }
   }
-  crush.style.display = jobs.length ? "" : "none";
-  if (!jobs.length) return;
+  // Finishes his meal even when the first screen is out of view.
+  if (meal && now - meal.began >= meal.plan.end) done(meal);
+  cling.shown = hold(now, Math.max(0, -page.top)) && page.bottom > 0;
+  crush.style.display = jobs.length || cling.shown ? "" : "none";
+  // He falls in front of the lip, into the open mouth.
+  crush.style.zIndex = cling.shown && (!cling.on || cling.off.value > 20) ? 7 : "";
+  if (!jobs.length && !cling.shown) return;
   const dpr = Math.min(devicePixelRatio || 1, 2), w = crush.clientWidth, h = crush.clientHeight, ctx = crushInk;
   if (crush.width !== Math.round(w * dpr) || crush.height !== Math.round(h * dpr)) { crush.width = Math.round(w * dpr); crush.height = Math.round(h * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
@@ -173,6 +222,7 @@ function crushLoop() {
       ctx.stroke(); ctx.restore();
     }
   }
+  if (cling.shown) drawClinging(ctx, w, now);
 }
 
 const refills = new Set();
@@ -217,10 +267,19 @@ function feed(text, section, title, source, angle = 0, key = text) {
   hush();
   hungry.to = 0;
   const at = { x: source.x / unit, y: source.y / unit };
-  meal = { type, key, section, title, text, began: seconds(), plan: new Slurp({ length: type.length, area: { width: w / unit, height: h / unit }, home: { x: w / 2 / unit, y: (edge + 11.2 * him) / unit }, source: at, tilt: angle, big, left: source.x > w / 2, reduced: calm.matches }) };
+  // He sets off from wherever he is in the window, or from above it if he has already dropped.
+  const s = calm.matches ? 0 : scrolled(), from = s + (cling.on ? cling.off.value + arm() * cling.pull.value * him : s ? -70 * him : 0);
+  meal = { home: from, grip: cling.on ? s : from, type, key, section, title, text, began: seconds(), plan: new Slurp({ length: type.length, area: { width: w / unit, height: h / unit }, home: { x: w / 2 / unit, y: (edge + 11.2 * him + from) / unit }, source: at, tilt: angle, big, left: source.x > w / 2, reduced: calm.matches }) };
 }
 function done(m) {
   meal = null;
+  if (!calm.matches) {
+    // Wherever the page went meanwhile, he takes hold of the window again.
+    const s = scrolled(), now = seconds();
+    cling.on = s <= reach(); cling.fell = -10;
+    cling.off.value = m.home - s; cling.off.speed = 0; cling.off.at = now;
+    cling.pull.value = 0; cling.pull.speed = 0; cling.pull.at = now;
+  }
   if (!m.section && !eaten.has(m.key)) return ask(m);
   file(m, m.section);
 }
@@ -233,8 +292,10 @@ function file(m, section) {
 }
 function place() {
   const { edge, him } = sizes();
-  bubble.style.top = `${edge + 49 * him}px`;
+  const s = calm.matches ? 0 : scrolled(), top = s > reach() ? s + 28 : s + edge + (49 + arm() * clamp(s / reach())) * him;
   bubble.hidden = true; void bubble.offsetWidth; bubble.hidden = false;
+  // Never below the first screen, where it couldn't be reached.
+  bubble.style.top = `${Math.min(top, hero.clientHeight - bubble.offsetHeight - 24)}px`;
 }
 function say(words) { bubble.textContent = words; place(); clearTimeout(saying); saying = setTimeout(hush, 2600); }
 function hush() { clearTimeout(saying); bubble.hidden = true; }
@@ -273,18 +334,23 @@ scene(stage, (ctx, w, h, now) => {
   if (meal && !meal.plan.reduced) {
     const { plan } = meal, launch = clamp((t / plan.caught - 0.07) / 0.12), back = clamp((t - plan.gulped) / (plan.end - plan.gulped) * 4 - 3);
     holding = 1 - launch + back;
-  } else {
+  } else if (cling.shown || (!cling.on && !calm.matches)) holding = 0; // He is on the window's layer, or has dropped.
+  else {
     ctx.save(); ctx.translate(x, edge); ctx.scale(him, him);
     const look = pointer.moved && !calm.matches ? lookAt(stage, x, edge + 15 * him) : { x: 0.5, y: 0.9 };
     drawHanging(ctx, { time: calm.matches ? 1 : now, look, active: mouth > 0.5, mouth: 0.1 + clamp(mouth, 0, 1.2) * 0.6, swing: kick * 0.35, wag: -kick * 1.4 + Math.sin(now * 2.2) * (calm.matches ? 0 : 0.06) });
     ctx.restore();
   }
-  if (holding > 0.02) { ctx.save(); ctx.beginPath(); ctx.rect(0, edge - 5 * him, w, h); ctx.clip(); ctx.translate(x, edge); ctx.scale(him, him); drawPaws(ctx, holding); ctx.restore(); }
+  // While he eats, his paws wait where he left from.
+  const at = meal ? meal.grip : 0;
+  if (holding > 0.02) { ctx.save(); ctx.beginPath(); ctx.rect(0, at + edge - 5 * him, w, h); ctx.clip(); ctx.translate(x, at + edge); ctx.scale(him, him); drawPaws(ctx, holding); ctx.restore(); }
   let body = null;
+  const falling = !meal && cling.shown && !cling.on;
+  if (falling) body = { x: x / unit, y: (scrolled() + fallen(now) + 22 * him) / unit };
   if (meal) { ctx.save(); ctx.scale(unit, unit); drawMeal(ctx, meal.plan, meal.type, t, now); ctx.restore(); body = meal.plan.body(t); }
   for (const g of glyphs) {
     let dx = 0, dy = 0, turn = 0;
-    if (body && !meal.plan.reduced) {
+    if (body && (falling || !meal.plan.reduced)) {
       const ax = g.cx - body.x * unit, ay = g.cy - body.y * unit, d = Math.hypot(ax, ay) || 1, push = clamp(1 - d / (56 * him)) * 24 * him;
       dx = (ax / d) * push; dy = (ay / d) * push; turn = clamp((dx / him) * 1.2, -16, 16);
     }
@@ -343,7 +409,8 @@ addEventListener("keyup", (e) => { if (e.key === "Alt") keys.Alt.classList.remov
 // MARK: Why, a race between saving a link yourself and handing it to him
 
 const race = $(".race"), slow = [...race.querySelectorAll(".slow li")], fast = [...race.querySelectorAll(".fast li")];
-const SLOW = 1.5, LAP = SLOW * 5 + 3;
+const pulled = new Follow(0, 150, 24), handed = new Follow(0, 150, 24);
+let ateAt = null;
 /** A way through the stops, with a loop in every stretch when it is the slow one. */
 function trail(stops, loop) {
   const spots = stops.map((el) => ({ x: el.offsetLeft, y: el.offsetTop }));
@@ -357,29 +424,41 @@ function parcel(ctx, p, tilt, size = 1) {
   round(ctx, -27, -15, 54, 30, 11, color.coral, 3.5);
   ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(-13, 0); ctx.lineTo(13, 0); ctx.stroke(); ctx.restore();
 }
+/** The line up to `from` is done, the rest is still to go. */
+function road(ctx, long, end, from) {
+  for (const [a, b, ink] of [[from, end, "#dcd2b3"], [0, from, color.ink]]) {
+    if (b - a < 0.001) continue;
+    ctx.strokeStyle = ink; ctx.beginPath();
+    for (let s = a; s < b; s += 0.02) { const p = long(s); ctx.lineTo(p.x, p.y); }
+    const p = long(b); ctx.lineTo(p.x, p.y); ctx.stroke();
+  }
+}
+// Scrolling is what moves the link. The long way takes the whole section, his way is over in a moment.
 scene($("canvas", race), (ctx, w, h, now) => {
-  const t = calm.matches ? LAP - 0.5 : now % LAP, tight = w < 700, long = trail(slow, tight ? 24 : w < 1150 ? w * 0.022 : 72), k = tight ? 2.3 : 4.2;
-  const him = { x: fast[1].offsetLeft + (tight ? w * 0.47 : w * 0.24), y: fast[1].offsetTop - (tight ? 0 : 6) };
-  ctx.lineCap = ctx.lineJoin = "round"; ctx.strokeStyle = color.ink; ctx.lineWidth = 5;
-  ctx.beginPath(); for (let s = 0; s <= 5.0001; s += 0.02) { const p = long(Math.min(s, 4.9999)); ctx.lineTo(p.x, p.y); } ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(fast[0].offsetLeft, fast[0].offsetTop); ctx.lineTo(fast[1].offsetLeft, fast[1].offsetTop); ctx.lineTo(him.x - 20 * k, him.y + 3.5 * k); ctx.stroke();
-  // It rests at every stop on the long way round.
-  const leg = Math.min(4, Math.floor(t / SLOW)), at = Math.min(4.9999, leg + ease((t - leg * SLOW - 0.35) / (SLOW - 0.35)));
-  slow.forEach((el, i) => el.classList.toggle("on", !calm.matches && Math.abs(at - i) < 0.12));
-  const p = long(at), ahead = long(Math.min(4.9999, at + 0.02)), moving = at % 1 > 0.12 && at % 1 < 0.88;
-  if (moving) parcel(ctx, p, clamp(Math.atan2(ahead.y - p.y, Math.abs(ahead.x - p.x) + 6), -0.7, 0.7));
-  // His way is over in a second and a half.
-  const a = ease((t - 0.35) / 0.5), b = clamp((t - 1) / 0.4), ate = t - 1.4, last = { x: him.x - 21 * k, y: him.y + 3.5 * k };
-  fast[0].classList.toggle("on", !calm.matches && a < 0.15); fast[1].classList.toggle("on", !calm.matches && a > 0.85 && b < 0.3);
-  const near = ease((t - 0.8) / 0.3) * (ate < 0 ? 1 : 0), chew = ate > 0 && ate < 0.8 ? Math.abs(Math.sin(ate * 13)) * 0.35 * (1 - ate / 0.8) : 0;
+  const tight = w < 700, end = 4.9999, long = trail(slow, tight ? 24 : w < 1150 ? w * 0.022 : 72), k = tight ? 2.3 : 4.2, top = race.getBoundingClientRect().top, H = innerHeight;
+  const him = { x: fast[1].offsetLeft + (tight ? w * 0.47 : w * 0.24), y: fast[1].offsetTop - (tight ? 0 : 6) }, last = { x: him.x - 21 * k, y: him.y + 3.5 * k };
+  const start = 0.75 * H - slow[0].offsetTop, stop = 0.3 * H - slow[5].offsetTop, go = 0.88 * H - fast[0].offsetTop;
+  pulled.to = calm.matches ? 1 : clamp((start - top) / (start - stop)); handed.to = calm.matches ? 1 : clamp((go - top) / (go - Math.min(go - 0.13 * H, 0.9 * H - fast[1].offsetTop)));
+  const legs = clamp(pulled.step(now)) * 5, leg = Math.min(4, Math.floor(legs)), at = Math.min(end, leg + ease((legs - leg - 0.14) / 0.72));
+  const f = clamp(handed.step(now)) * 2, a = ease((f - 0.1) / 0.75), b = clamp((f - 1.1) / 0.85);
+  if (b < 1) ateAt = null; else ateAt ??= calm.matches ? -10 : now;
+  ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = 5;
+  road(ctx, long, end, at);
+  const one = { x: fast[0].offsetLeft, y: fast[0].offsetTop }, two = { x: fast[1].offsetLeft, y: fast[1].offsetTop };
+  road(ctx, (s) => { const [m, n, v] = s < 1 ? [one, two, s] : [two, last, s - 1]; return { x: m.x + (n.x - m.x) * v, y: m.y + (n.y - m.y) * v }; }, 2, a + b);
+  slow.forEach((el, i) => el.classList.toggle("on", !calm.matches && pulled.value > 0.005 && Math.abs(at - i) < 0.12));
+  const p = long(at), ahead = long(Math.min(end, at + 0.02));
+  if (at % 1 > 0.12 && at % 1 < 0.88) parcel(ctx, p, clamp(Math.atan2(ahead.y - p.y, Math.abs(ahead.x - p.x) + 6), -0.7, 0.7));
+  const ate = ateAt === null ? -1 : now - ateAt;
+  fast[0].classList.toggle("on", !calm.matches && f > 0.01 && a < 0.12); fast[1].classList.toggle("on", !calm.matches && a > 0.88 && b < 0.3);
+  const near = ate < 0 ? ease((f - 0.9) / 0.4) : 0, chew = ate > 0 && ate < 0.8 ? Math.abs(Math.sin(ate * 13)) * 0.35 * (1 - ate / 0.8) : 0;
   const squash = ate > 0 && !calm.matches ? 0.16 * Math.exp(-ate * 5) * Math.sin(ate * 18) : 0;
-  const from = b > 0 ? fast[1] : fast[0], s = b > 0 ? b * b : a, goal = b > 0 ? last : { x: fast[1].offsetLeft, y: fast[1].offsetTop };
-  const q = { x: from.offsetLeft + (goal.x - from.offsetLeft) * s, y: from.offsetTop + (goal.y - from.offsetTop) * s };
+  const [m, n, v] = b > 0 ? [two, last, b] : [one, two, a], q = { x: m.x + (n.x - m.x) * v, y: m.y + (n.y - m.y) * v };
   if (ate < 0 && ((a > 0.12 && a < 0.88) || b > 0.2)) parcel(ctx, q, 0, 1 - 0.35 * clamp((b - 0.7) / 0.3));
   ctx.save(); ctx.translate(him.x, him.y + 26 * k); ctx.scale(-k, k); ctx.translate(0, -26 * (1 - squash));
   // Once he's done he watches the other one struggle.
   const other = calm.matches ? { x: 0, y: -1 } : { x: clamp((p.x - him.x) / 260, -1, 1), y: clamp((p.y - him.y) / 160, -1, 1) };
-  drawLinkling(ctx, { time: now, mouth: 0.1 + near * 0.8 + chew, squash, look: ate > 0 ? { x: -other.x, y: other.y } : { x: 1, y: 0.2 }, wag: calm.matches ? 0 : Math.sin(now * 2.2) * 0.08 });
+  drawLinkling(ctx, { time: calm.matches ? 1 : now, mouth: 0.1 + near * 0.8 + chew, squash, look: ate > 0 ? { x: -other.x, y: other.y } : { x: 1, y: 0.2 }, wag: calm.matches ? 0 : Math.sin(now * 2.2) * 0.08 });
   ctx.restore();
 });
 
@@ -411,7 +490,7 @@ scene($(".uses canvas"), (ctx, w, h, now) => {
   strip();
   const base = ctx.getTransform();
   ctx.save(); ctx.translate(x, y + 26 * k); ctx.scale(k, k); ctx.translate(0, -26 * (1 - gulp - lean));
-  drawLinkling(ctx, { time: now, mouth: 0.3 + (first && t > 0.36 ? 0.5 * Math.exp(-(t - 0.36) * 4) : 0), squash: gulp + lean, look: { x: 1, y: 0.1 }, wag: calm.matches ? 0 : Math.sin(now * 2) * 0.08 + gulp * 2, inMouth: () => { ctx.save(); ctx.setTransform(base); strip(); ctx.restore(); } });
+  drawLinkling(ctx, { time: calm.matches ? 1 : now, mouth: 0.3 + (first && t > 0.36 ? 0.5 * Math.exp(-(t - 0.36) * 4) : 0), squash: gulp + lean, look: { x: 1, y: 0.1 }, wag: calm.matches ? 0 : Math.sin(now * 2) * 0.08 + gulp * 2, inMouth: () => { ctx.save(); ctx.setTransform(base); strip(); ctx.restore(); } });
   ctx.restore();
 });
 
@@ -461,16 +540,41 @@ scene(macCanvas, (ctx, w, h, now) => {
 
 const keen = new Follow(0, 200, 15);
 $(".button").addEventListener("pointerenter", () => { hungry.to = 1; }); $(".button").addEventListener("pointerleave", () => { hungry.to = 0; });
-const lastCanvas = $(".last canvas");
+const last = $(".last"), lastCanvas = $("canvas", last), FALL = 0.5;
+// The headline is cut into letters, so his landing can shake them.
+const title = $("h2", last), jumpy = [];
+title.setAttribute("aria-label", title.textContent);
+title.replaceChildren(...title.textContent.split(" ").flatMap((word) => {
+  const b = document.createElement("b"); b.setAttribute("aria-hidden", "true");
+  for (const ch of word) { const i = document.createElement("i"); i.textContent = ch; b.append(i); jumpy.push({ el: i, y: new Follow(0, 230, 9), r: new Follow(0, 230, 9), hit: true }); }
+  return [b, " "];
+}));
+let dropped = null;
+new IntersectionObserver(([e]) => { if (!e.isIntersecting) dropped = null; }).observe(last);
 scene(lastCanvas, (ctx, w, h, now) => {
-  const slim = w <= 820, k = slim ? Math.min(w / 66, 6.2) : Math.min(w / 96, h / 72, 15), x = slim ? w / 2 : w * 0.7, y = h - 31 * k;
+  const slim = w <= 820, k = slim ? Math.min(w / 66, 6.2) : Math.min(w / 104, h / 78, 15), x = slim ? w / 2 : w * (w < 1200 ? 0.74 : 0.7), y = h - 31 * k;
   // Come close and he opens wide.
   const box = lastCanvas.getBoundingClientRect(); keen.to = pointer.moved && Math.hypot(pointer.x - box.left - x, pointer.y - box.top - y) < 34 * k ? 1 : 0;
+  // He waits until the ground is in view, then falls in.
+  if (dropped === null && (calm.matches || box.top + y + 26 * k < innerHeight * 1.08)) { dropped = calm.matches ? -10 : now; for (const j of jumpy) j.hit = calm.matches; }
+  const t = dropped === null ? -1 : now - dropped, since = t - FALL, up = t < 0 ? 1 : 1 - clamp(t / FALL) ** 2, high = up * (y + 40 * k);
+  const thud = calm.matches || t < 0 ? 0 : since < 0 ? -0.14 : 0.25 * Math.exp(-since * 6.5) * Math.cos(since * 15);
+  jumpy.forEach((j, i) => {
+    // The ones nearest to him go first.
+    if (!j.hit && since > 0.009 * (jumpy.length - i)) { j.hit = true; j.y.at = j.r.at = now; j.y.speed = -(small() ? 560 : 1000) - 340 * ((i * 7) % 5) / 4; j.r.speed = (i % 2 ? 1 : -1) * (140 + 45 * (i % 3)); }
+    const vy = j.y.step(now), vr = j.r.step(now);
+    j.el.style.transform = Math.abs(vy) + Math.abs(vr) < 0.05 && Math.abs(j.y.speed) < 1 ? "" : `translateY(${vy.toFixed(1)}px) rotate(${vr.toFixed(1)}deg)`;
+  });
   const belly = full.step(now), breath = calm.matches ? 0 : Math.sin(now * 1.8) * 0.012, mouth = keen.step(now);
-  ctx.fillStyle = "#c9492f"; ctx.beginPath(); ctx.ellipse(x, y + 25.5 * k, 25 * k, 3 * k, 0, 0, 7); ctx.fill();
-  ctx.save(); ctx.translate(x, y + 26 * k); ctx.scale(1 - breath, 1 + breath); ctx.translate(0, -26 * k); ctx.scale(-k, k);
+  ctx.fillStyle = "#c9492f"; ctx.beginPath(); ctx.ellipse(x, y + 25.5 * k, 25 * k * (1 - 0.7 * up), 3 * k * (1 - 0.7 * up), 0, 0, 7); ctx.fill();
+  if (since > 0 && since < 0.4 && !calm.matches) {
+    const v = since / 0.4, away = 28 + 16 * (1 - (1 - v) ** 2);
+    for (const side of [-1, 1]) for (const [i, lift] of [[0, 1], [1, 7]]) oval(ctx, x + side * k * (away + i * 5), y + k * (25 - lift * v), 2.6 * k * (1 - v), 2.6 * k * (1 - v), "#ffb29e", 0);
+  }
+  if (up >= 1) return;
+  ctx.save(); ctx.translate(x, y + 26 * k - high); ctx.scale(1 - breath, 1 + breath); ctx.translate(0, -26 * k); ctx.scale(-k, k);
   const look = pointer.moved && !calm.matches ? lookAt(lastCanvas, x, y) : { x: -0.8, y: -0.4 };
-  drawLinkling(ctx, { time: now, fat: belly, mouth: 0.1 + clamp(mouth, 0, 1.2) * 0.8, look: { x: -look.x, y: look.y }, line: 1.6, wag: calm.matches ? 0 : Math.sin(now * 1.8) * 0.08 });
+  drawLinkling(ctx, { time: calm.matches ? 1 : now, fat: belly, squash: thud, mouth: 0.1 + Math.max(clamp(mouth, 0, 1.2) * 0.8, since < 0 ? 0.7 : 0), look: { x: -look.x, y: look.y }, line: 1.6, wag: calm.matches ? 0 : Math.sin(now * 1.8) * 0.08 - thud * 1.6 });
   ctx.restore();
 });
 

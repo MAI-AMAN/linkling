@@ -160,12 +160,13 @@ h1 .left { rotate: -4deg; } h1 .right { text-align: right; rotate: 3deg; font-si
 .last canvas { inset: 0; width: 100%; height: 100%; }
 .last .words { position: relative; z-index: 2; display: grid; justify-items: start; gap: 24px; width: min(480px, 100%); }
 .last h2 { font-size: clamp(60px, 9.4vw, 150px); max-width: 4.6em; width: max-content; }
+.last h2 b { display: inline-block; font-weight: 400; white-space: nowrap; } .last h2 i { display: inline-block; font-style: normal; will-change: transform; }
 .last p { margin-top: 8px; font-size: 22px; line-height: 1.4; max-width: 18em; }
 
 @media (max-width: 820px) {
   .hero { height: max(100svh, 800px); max-height: none; }
   nav { display: none; }
-  h1 { inset: 34% var(--side) auto; display: block; font-size: min(14.6vw, 96px); text-align: center; }
+  h1 { inset: 36% var(--side) auto; display: block; font-size: min(14.6vw, 96px); text-align: center; }
   h1 .left, h1 .right { text-align: center; } h1 b { display: inline; }
   .pitch { left: var(--side); right: var(--side); width: auto; bottom: var(--low); justify-items: stretch; text-align: center; gap: 16px; }
   .pitch p { font-size: 18px; } .pitch .button { justify-content: center; }
