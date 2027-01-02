@@ -1,6 +1,8 @@
 # Linkling
 
-Linkling lives in your Mac's notch and eats your links. Copy a link from X, Instagram or anywhere else, press ⌥X, and he sorts it into a section.
+Linkling is a Mac app that lives in your notch. Copy a link, press ⌥X, and he saves it into a section.
+
+It works with links from X, Instagram or anywhere else. Notion is optional. Made by Aman Prasad.
 
 **[See the website](https://mai-aman.github.io/linkling/)**
 
@@ -31,6 +33,7 @@ open Linkling.app
 ## Versions of the website
 
 - `main`: one Linkling travels down the whole page as you scroll
+- `before-new-words`: the same page with its earlier wording
 - `dropping-mascot`: he drops from the first screen, runs the race and lands at the end
 - `before-scroll`: the page before those scroll animations
 

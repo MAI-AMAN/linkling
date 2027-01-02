@@ -180,7 +180,7 @@ h1 .left { rotate: -4deg; } h1 .right { text-align: right; rotate: 3deg; font-si
   h1 .left, h1 .right { text-align: center; } h1 b { display: inline; }
   .pitch { left: var(--side); right: var(--side); width: auto; bottom: var(--low); justify-items: stretch; text-align: center; gap: 16px; }
   .pitch p { font-size: 18px; } .pitch .button { justify-content: center; }
-  .plate { left: var(--side); right: var(--side); width: auto; bottom: calc(var(--low) + 172px); height: 104px; }
+  .plate { left: var(--side); right: var(--side); width: auto; bottom: calc(var(--low) + 196px); height: 104px; }
   .feed { display: none; }
   .bubble { white-space: normal; width: max-content; max-width: 88vw; } .bubble div { flex-wrap: wrap; justify-content: center; }
   .pocket h3, .pocket.add { height: 130px; } .pocket::before { bottom: 102px; } .get { flex-direction: column; align-items: stretch; gap: 10px; } .get br { display: none; }
