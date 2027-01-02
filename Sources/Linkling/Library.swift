@@ -33,8 +33,8 @@ final class Library: ObservableObject {
         let folder = folder ?? URL.applicationSupportDirectory.appending(path: "Dewey")
         file = folder.appending(path: "library.json")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        if let data = try? Data(contentsOf: file) {
-            if let loaded = try? JSONDecoder().decode(Saved.self, from: data) {
+        if FileManager.default.fileExists(atPath: file.path) {
+            if let data = try? Data(contentsOf: file), let loaded = try? JSONDecoder().decode(Saved.self, from: data) {
                 saved = loaded
             } else {
                 // Never overwrite a library that can't be read.
@@ -58,6 +58,7 @@ final class Library: ObservableObject {
         return waiting.first { fresh.contains($0.id) } ?? waiting.last
     }
     func stopAsking() { fresh = [] }
+    func has(_ url: URL) -> Bool { links.contains { $0.url == LinkText.clean(url) } }
 
     /// The owner picked a section for the link he asked about.
     func answer(_ id: UUID, with section: String) async {
@@ -86,6 +87,8 @@ final class Library: ObservableObject {
     private func eat(_ rawURL: URL, hint: String) async {
         let url = LinkText.clean(rawURL)
         if let known = links.first(where: { $0.url == url }) {
+            // Never got a section, so giving it again is a chance to pick one.
+            if known.section == nil, !reading.contains(known.id) { fresh.insert(known.id); return feel(.asking) }
             notice = known.section.map { "Already in \($0)" } ?? "You already gave me that one"
             return feel(.happy)
         }
@@ -104,8 +107,7 @@ final class Library: ObservableObject {
             if $0.section == nil { $0.section = section }
         }
         if let section = links.first(where: { $0.id == link.id })?.section {
-            notice = "Saved to \(section)"
-            feel(.happy)
+            announce(section, .happy)
         } else if links.contains(where: { $0.id == link.id }) {
             fresh.insert(link.id)
             feel(.asking)
@@ -116,14 +118,16 @@ final class Library: ObservableObject {
     func move(_ id: UUID, to section: String) async {
         fresh.remove(id)
         change(id) { $0.section = section }
-        notice = "Saved to \(section)"
-        feel(fresh.isEmpty ? .happy : .asking)
+        announce(section, fresh.isEmpty ? .happy : .asking)
         await sync()
     }
 
     func remove(_ link: SavedLink) async {
         do {
-            if let page = link.notionPageID, let token { try await Notion(token: token).trash(page: page) }
+            if let page = link.notionPageID, let token {
+                // A row that is already gone from Notion must not keep the link stuck here.
+                do { try await Notion(token: token).trash(page: page) } catch let error as NotionError where error.status == 404 {}
+            }
             saved.links.removeAll { $0.id == link.id }
             fresh.remove(link.id)
             store()
@@ -222,8 +226,10 @@ final class Library: ObservableObject {
         if syncing { syncAgain = true; return }
         syncing = true
         defer { syncing = false }
+        var refused: Error?
         repeat {
             syncAgain = false
+            refused = nil
             do {
                 let notion = Notion(token: token), remote = try await notion.sections(in: target)
                 guard saved.notion == target else { return }
@@ -233,13 +239,21 @@ final class Library: ObservableObject {
             for link in links where link.needsSync && link.section != nil {
                 do {
                     let page = try await Notion(token: token).save(link, to: target)
-                    guard let index = saved.links.firstIndex(where: { $0.id == link.id }) else { continue }
+                    guard let index = saved.links.firstIndex(where: { $0.id == link.id }) else {
+                        // Removed here while it was being sent.
+                        try? await Notion(token: token).trash(page: page)
+                        continue
+                    }
                     saved.links[index].notionPageID = page
                     if saved.links[index].section == link.section { saved.links[index].needsSync = false } else { syncAgain = true }
                     store()
+                } catch let error as NotionError where [400, 404, 409].contains(error.status) {
+                    // Notion refused this one link. The others still go.
+                    refused = error
                 } catch { return quietly ? () : fail(error) }
             }
         } while syncAgain
+        if let refused, !quietly { fail(refused) }
     }
 
     // MARK: Helpers
@@ -262,13 +276,27 @@ final class Library: ObservableObject {
         store()
     }
 
+    /// Says where a link went, unless it never reached the disk.
+    private func announce(_ section: String, _ mood: Mood) {
+        guard storeFailed else { notice = "Saved to \(section)"; return feel(mood) }
+        notice = Self.diskTrouble
+        trouble = "Couldn't save it"
+        feel(.sad)
+    }
+
+    /// The few words he says when something goes wrong while the panel is closed.
+    private(set) var trouble = "Couldn't update Notion"
+    private var storeFailed = false
+    private static let diskTrouble = "I couldn't save to this Mac. Check your disk space."
+
     private func fail(_ error: Error) {
+        trouble = "Couldn't update Notion"
         notice = (error as? NotionError)?.message ?? "Something went wrong. Your links are safe here."
         feel(.sad)
     }
 
     private func store() {
-        do { try JSONEncoder().encode(saved).write(to: file, options: .atomic) }
-        catch { notice = "I couldn't save to this Mac. Check your disk space." }
+        do { try JSONEncoder().encode(saved).write(to: file, options: .atomic); storeFailed = false }
+        catch { notice = Self.diskTrouble; storeFailed = true }
     }
 }

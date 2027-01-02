@@ -29,18 +29,23 @@ enum LinkText {
             host.removeFirst(prefix.count)
         }
         if host == "twitter.com" { host = "x.com" }
+        /// Works on the text as it was written, because rewriting %2B as + breaks signed links.
+        func drop(_ names: Set<String>) {
+            guard let items = parts.percentEncodedQueryItems else { return }
+            let kept = items.filter { !$0.name.hasPrefix("utm_") && !names.contains($0.name) }
+            if kept.count < items.count || kept.isEmpty { parts.percentEncodedQueryItems = kept.isEmpty ? nil : kept }
+        }
         let isSocial = host == "x.com" || host == "instagram.com"
         // Only the two known sites are safe to rewrite; other sites may need their www.
         if isSocial {
             parts.scheme = "https"
             parts.host = host
-            parts.query = nil
             parts.fragment = nil
+            // A post is its path. A search is nothing without its words.
+            let isPost = ["/status/", "/p/", "/reel/", "/reels/", "/tv/"].contains { parts.path.contains($0) }
+            if isPost { parts.query = nil } else { drop(["s", "t", "ref_src", "ref_url", "src", "igsh", "igshid", "hl"]) }
             while parts.path.count > 1, parts.path.hasSuffix("/") { parts.path.removeLast() }
-        } else if let items = parts.queryItems {
-            let kept = items.filter { !$0.name.hasPrefix("utm_") && !["fbclid", "gclid", "igsh"].contains($0.name) }
-            parts.queryItems = kept.isEmpty ? nil : kept
-        }
+        } else { drop(["fbclid", "gclid", "igsh"]) }
         return parts.url ?? url
     }
 
@@ -92,10 +97,19 @@ enum LinkReader {
     private static func get(_ url: URL) async -> Data? {
         var request = URLRequest(url: url, timeoutInterval: 12)
         request.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        // Only pages have a title to read. A link to a film or a zip must not be downloaded.
+        guard let (bytes, response) = try? await session.bytes(for: request), (response as? HTTPURLResponse)?.statusCode == 200,
+              response.mimeType.map({ $0.contains("html") || $0.contains("xml") || $0.contains("json") || $0 == "text/plain" }) ?? true else { return nil }
+        var data = Data()
+        do { for try await byte in bytes { data.append(byte); if data.count >= 3_000_000 { break } } } catch { return nil }
         return data
     }
+    /// Gives up on a page that keeps trickling in.
+    private static let session: URLSession = {
+        let settings = URLSessionConfiguration.default
+        settings.timeoutIntervalForResource = 20
+        return URLSession(configuration: settings)
+    }()
 
     private static func readX(_ url: URL) async -> String? {
         var parts = URLComponents(string: "https://publish.x.com/oembed")!

@@ -63,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         linkling.dock()
         stage.orderFrontRegardless()
 
-        library.$mood.removeDuplicates().sink { [weak self] _ in DispatchQueue.main.async { self?.moodChanged() } }.store(in: &watchers)
+        library.$mood.sink { [weak self] _ in DispatchQueue.main.async { self?.moodChanged() } }.store(in: &watchers)
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in MainActor.assumeIsolated { self?.closePanel() } }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.linkling.resetHome(); self?.settle() }
@@ -86,22 +86,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Task { await library.eat(urls, hint: words) }
     }
 
-    private func eatClipboard() {
-        // Before anything is said, so even "Copy a link first" shows where the owner is looking.
-        linkling.visit(NSEvent.mouseLocation)
-        let board = NSPasteboard.general
-        let found = LinkText.parse(board.string(forType: .URL) ?? board.string(forType: .string) ?? "")
-        guard !found.urls.isEmpty else { return linkling.say("Copy a link first") }
+    /// The checks use their own, so the owner's clipboard is never touched.
+    var board = NSPasteboard.general
+    /// Which copy he ate last. Eating it again would mean the owner's new copy hasn't arrived, or never will.
+    private var eaten: Int?
+    private var waiting: Task<Void, Never>?
+
+    func eatClipboard() {
+        waiting?.cancel()
+        var seen = copied()
+        if eat(seen) { return }
+        // A copy can land just after the shortcut, above all one coming from the phone.
+        waiting = Task {
+            for _ in 0..<10 {
+                try? await Task.sleep(for: .milliseconds(100))
+                if Task.isCancelled { return }
+                let now = copied()
+                guard now != seen else { continue }
+                seen = now
+                if eat(now) { return }
+            }
+            // Said where the owner is looking.
+            linkling.visit(NSEvent.mouseLocation)
+            linkling.say(seen.count == eaten ? "Nothing new copied" : "Copy a link first")
+        }
+    }
+
+    private struct Copied: Equatable { var count: Int, texts: [String] }
+    private func copied() -> Copied { Copied(count: board.changeCount, texts: [.URL, .string].compactMap { board.string(forType: $0) }) }
+
+    /// False when there is no link, or only the one he already ate and still has.
+    private func eat(_ copy: Copied) -> Bool {
+        guard let found = copy.texts.lazy.map(LinkText.parse).first(where: { !$0.urls.isEmpty }),
+              copy.count != eaten || !found.urls.allSatisfy(library.has) else { return false }
+        eaten = copy.count
         // Copied text can be a whole page. Only a short note next to the link is a section hint.
         save(found.urls, found.words.count <= 40 ? found.words : "", from: NSEvent.mouseLocation)
+        return true
     }
 
     private func moodChanged() {
         switch library.mood {
-        case .happy where !panel.isVisible: pendingWords = library.notice; library.notice = nil
+        case .happy where !panel.isVisible: if let notice = library.notice { pendingWords = notice; library.notice = nil }
         case .asking: needsOwner = true
         // The reason stays in the panel for when the owner opens it. A hiccup must not open it by itself.
-        case .sad where !panel.isVisible: pendingWords = "Couldn't update Notion"
+        case .sad where !panel.isVisible: pendingWords = library.trouble
         default: break
         }
         settle()

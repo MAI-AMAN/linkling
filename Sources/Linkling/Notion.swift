@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-struct NotionError: Error { var message: String }
+struct NotionError: Error { var message: String; var status: Int? }
 
 struct NotionTarget: Codable, Equatable {
     var databaseID: String
@@ -109,9 +109,9 @@ struct Notion {
         case 200..<300: return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         case 401: throw NotionError(message: "Notion didn't accept that token. Copy it again.")
         case 403: throw NotionError(message: "This token can't add content. Give it read, insert and update access.")
-        case 404: throw NotionError(message: "I can't open that page. Check the link and the token's access to it.")
+        case 404: throw NotionError(message: "I can't open that page. Check the link and the token's access to it.", status: status)
         case 429: throw NotionError(message: "Notion asked me to slow down. I'll try again soon.")
-        default: throw NotionError(message: "Notion had a problem (\(status)). I'll try again soon.")
+        default: throw NotionError(message: "Notion had a problem (\(status)). I'll try again soon.", status: status)
         }
     }
 }
